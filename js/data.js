@@ -36,6 +36,20 @@ function kenal(r){ // baris database jadi cerita; cerita yang sama selalu objek 
 }
 const punyaku=()=>[...tahu.values()].filter(s=>s.me).sort((a,b)=>a.wkt<b.wkt?1:-1),tersimpan=()=>[...tahu.values()].filter(s=>s.sv);
 
+// Cerita berseri: s.seri = [{id,t}] berurutan, atau null kalau tunggal. Gagal memuatnya nggak menghalangi membaca.
+async function muatBagian(l){
+  l=l.filter(s=>!s.hilang);if(!l.length)return;
+  try{
+    const p=[];for(let n=0;n<l.length;n+=100)p.push(panggil('story_parts',{p_ids:l.slice(n,n+100).map(s=>s.id)}));
+    const m=new Map();for(const r of (await Promise.all(p)).flat()){if(!m.has(r.story_id))m.set(r.story_id,[]);m.get(r.story_id).push({id:r.id,t:r.title});}
+    for(const s of l)s.seri=m.get(s.id)||null;
+  }catch{}
+}
+async function cariCerita(id){ // bagian lain yang mungkin belum pernah dimuat, lengkap dengan isinya
+  let s=tahu.get(id);
+  if(!s||s.b==null){const [r]=await panggil('get_story',{p_id:id});if(!r)throw Error('NOT_FOUND');s=kenal(r);}
+  if(!s.seri)await muatBagian([s]);return s;
+}
 const umpan={akhir:null,habis:false,gagal:false,jalan:null};
 function muatFeed(){
   if(umpan.jalan||umpan.habis)return umpan.jalan;
@@ -44,7 +58,8 @@ function muatFeed(){
     try{
       const r=await panggil('feed_page',umpan.akhir?{p_before_at:umpan.akhir.sort_at,p_before_id:umpan.akhir.id}:{});
       umpan.akhir=r.at(-1)||umpan.akhir;umpan.habis=r.length<30;
-      for(const x of r){const s=kenal(x);if(!stories.includes(s))stories.push(s);}
+      const l=r.map(kenal);await muatBagian(l);
+      for(const s of l)if(!stories.includes(s))stories.push(s);
     }catch{umpan.gagal=true;}
     umpan.jalan=null;
   })();
@@ -52,13 +67,13 @@ function muatFeed(){
 async function muatAkun(){
   const {data,error}=await sb.from('profiles').select('pen_name,bio,avatar').maybeSingle();if(error)throw Error(error.message);
   who=data?{name:data.pen_name,bio:data.bio,avatar:data.avatar,pengikut:null}:null;
-  if(who)await Promise.all([muatPunya(),panggil('my_saves').then(r=>r.forEach(kenal))]);
+  if(who)await Promise.all([muatPunya(),panggil('my_saves').then(r=>muatBagian(r.map(kenal)))]);
 }
-const muatPunya=async()=>(await panggil('my_stories')).forEach(kenal);
+const muatPunya=async()=>muatBagian((await panggil('my_stories')).map(kenal));
 let ikutan=null; // {orang:[{name,avatar}],isi:[cerita Publik mereka]}
 async function muatIkutan(){
   const [o,r]=await Promise.all([panggil('my_follows'),panggil('followed_stories')]);
-  ikutan={orang:o.map(x=>({name:x.pen_name,avatar:x.avatar})),isi:r.map(kenal)};
+  const isi=r.map(kenal);await muatBagian(isi);ikutan={orang:o.map(x=>({name:x.pen_name,avatar:x.avatar})),isi};
 }
 async function muatProfil(){
   const [p]=await Promise.all([panggil('get_profile',{p_pen_name:who.name}),muatPunya(),muatIkutan()]);
@@ -83,7 +98,8 @@ const orang=new Map(); // nama pena -> {bio,isi,lagi}, atau null kalau nggak ket
 async function muatOrang(n,lanjut){
   const o=lanjut&&orang.get(n),z=o&&o.isi.at(-1);
   const [p,r]=await Promise.all([o?[o]:panggil('get_profile',{p_pen_name:n}),panggil('author_stories',{p_pen_name:n,...(z?{p_before_at:z.wkt,p_before_id:z.id}:{})})]);
-  orang.set(n,p[0]?{...(o||{bio:p[0].bio,avatar:p[0].avatar,cerita:p[0].story_count,suka:p[0].like_count,pengikut:p[0].follower_count,ikut:p[0].is_following,aku:p[0].is_me}),isi:[...(o?o.isi:[]),...r.map(kenal)],lagi:r.length===30}:null);
+  const baru=r.map(kenal);await muatBagian(baru);
+  orang.set(n,p[0]?{...(o||{bio:p[0].bio,avatar:p[0].avatar,cerita:p[0].story_count,suka:p[0].like_count,pengikut:p[0].follower_count,ikut:p[0].is_following,aku:p[0].is_me}),isi:[...(o?o.isi:[]),...baru],lagi:r.length===30}:null);
 }
 // Suka dan simpanan: tampil dulu, dikirim di belakang. Ketukan cepat cukup mengirim keadaan terakhirnya.
 async function kirimTanda(s,f){
@@ -94,9 +110,9 @@ async function kirimTanda(s,f){
 }
 const isiCerita=o=>({p_title:o.t,p_body:o.b,p_category:o.k,p_cut_at:keHuruf(o.b,o.at),p_cut_end:keHuruf(o.b,o.end),p_comments_on:!o.off});
 async function buatCerita(o){
-  const isi={...isiCerita(o),p_visibility:o.v},id=idUlang('cerita',isi);await panggil('create_story',{p_id:id,...isi});delete kiriman.cerita;
+  const isi={...isiCerita(o),p_visibility:o.v,...(o.lanjut?{p_after:o.lanjut.id}:{})},id=idUlang('cerita',isi);await panggil('create_story',{p_id:id,...isi});delete kiriman.cerita;
   const s=kenal({id,title:o.t,cut:o.b.slice(o.at,o.end),category:o.k,visibility:o.v,pen_name:who.name,sort_at:new Date().toISOString(),is_mine:true,hidden:false,comments_on:!o.off,like_count:0,liked:false,saved:false,comment_count:0,first_comment:null,was_anon:o.v==='anon',was_public:o.v==='public'});
-  return Object.assign(s,{b:o.b,at:o.at,end:o.end});
+  Object.assign(s,{b:o.b,at:o.at,end:o.end});if(o.lanjut)await muatBagian(punyaku());return s;
 }
 async function kirimKomentar(s,t){
   const isi={p_story_id:s.id,p_body:t},id=idUlang('komentar',isi);await panggil('add_comment',{p_id:id,...isi});delete kiriman.komentar;

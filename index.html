@@ -28,6 +28,8 @@
     <form class="say"><p class="hint" id="as"></p><input id="say" aria-describedby="as" dir="auto" maxlength="300" autocomplete="off" placeholder="Tulis komentar" aria-label="Tulis komentar"><button class="pill" data-f="kirim">Kirim</button></form></div>
   <div class="sheet" id="keep" role="dialog" aria-modal="true" aria-label="Baca nanti" hidden>
     <div class="top"><h2>Baca nanti</h2><button class="link x">Tutup</button></div><div id="kept"></div></div>
+  <div class="sheet" id="parts" role="dialog" aria-modal="true" aria-labelledby="parth" hidden>
+    <div class="top"><h2 id="parth" dir="auto"></h2><button class="link x">Tutup</button></div><div id="partl"></div></div>
   <div class="sheet" id="me" role="dialog" aria-modal="true" aria-label="Profil" hidden>
     <div class="top"><button class="bulat" id="mx"></button><button class="bulat isi" id="mr"></button></div><div id="mine"></div></div>
   <div class="sheet" id="login" role="dialog" aria-modal="true" aria-labelledby="loginh" hidden>
@@ -38,6 +40,7 @@
     <div class="top"><button type="button" class="link" id="wx">Tutup</button><button type="button" class="pill" id="wn">Lanjut</button></div>
     <div id="s1"><p id="need" role="alert" hidden></p>
       <p class="hint" id="tunda" hidden>Ada perubahan yang belum disimpan. <button type="button" class="link">Kembalikan ke semula</button></p>
+      <p class="hint" id="sambung" hidden><span dir="auto"></span> <button type="button" class="link">Pisahkan</button></p>
       <input type="text" id="wt" dir="auto" maxlength="80" autocomplete="off" placeholder="Judul" aria-label="Judul" enterkeyhint="next">
       <textarea id="wb" dir="auto" placeholder="Tulis cerita Anda di sini" aria-label="Cerita"></textarea></div>
     <div id="s2" hidden>
@@ -49,6 +52,7 @@
         <label class="opt"><input type="radio" name="v" value="anon">Anonim, nama saya disembunyikan</label>
         <label class="opt"><input type="radio" name="v" value="public"><span id="pn"></span></label>
         <p class="hint" id="pnh" hidden>Ini nama pena Anda. Nama dapat diubah di Profil.</p></fieldset>
+      <p class="hint" id="beda" hidden>Privasinya berbeda dari bagian sebelumnya, sehingga pembaca tidak melihat keduanya sebagai satu cerita.</p>
       <label class="opt"><input type="checkbox" id="wc" checked>Izinkan komentar</label>
       <p class="hint" id="kini" style="margin-top:16px" hidden></p>
       <button class="pill" id="send">Simpan untuk saya sendiri</button></div></form></div>

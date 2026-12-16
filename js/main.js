@@ -21,7 +21,7 @@ const tint=(e,s)=>{e.style.setProperty('--bg',`var(--k-${s.k})`);e.style.setProp
 // Semua yang terbuka di atas halaman depan ada di sini. Menutup apa pun = history.back(), jadi tombol kembali HP ikut jalan.
 const tumpuk=[],alas={}; // {jenis,data,gulir,fokus}; alas = halaman depan
 const LAPIS={ // [wadah, bagian yang menggulir, fokus awal, penggambar]
-  baca:['#page','#page','.bar .link',s=>read(s)],komentar:['#talk','#list','#say',s=>talk(s)],simpanan:['#keep','#kept','.x',()=>keep()],
+  baca:['#page','#page','.bar .link',s=>read(s)],komentar:['#talk','#list','#say',s=>talk(s)],simpanan:['#keep','#kept','.x',()=>keep()],bagian:['#parts','#partl','.x',s=>daftarBagian(s)],
   profil:['#me','#mine','#mx',()=>me()],ubahProfil:['#me','#mine','#mx',()=>meEdit()],aturCerita:['#me','#mine','#mx',s=>meStory(s)],orang:['#me','#mine','#mx',n=>person(n)],pengaturan:['#me','#mine','#mx',()=>pengaturan()],lapor:['#me','#mine','#mx',d=>lapor(d)],masuk:['#login','#login','.x',()=>masuk()],
   tulis1:['#write','#wb','#wt',s=>tulis1(s)],tulis2:['#write','#s2','#wx',s=>tulis2(s)]};
 const atas=()=>tumpuk.at(-1)||alas,wadah=l=>l.jenis?LAPIS[l.jenis][0]:'#home';
@@ -64,8 +64,8 @@ addEventListener('popstate',e=>{
 // Menggambar semuanya dari data terbaru. Panggil segar() kalau lapisannya nggak berganti, supaya gulir dan fokusnya ikut.
 function tampil(){
   const l=atas(),r=tumpuk.findLast(x=>x.jenis==='baca'&&!mati(x)),g=$('#page'),lembar=l.jenis&&l!==r?wadah(l):'';
-  batalTutup();const turunan=['#talk','#keep','#login'].find(q=>!$(q).hidden);if(pudar){pudar.cancel();pudar=null;g.hidden=true;}
-  ['#talk','#keep','#me','#login','#write'].forEach(q=>$(q).hidden=q!==lembar);
+  batalTutup();const turunan=['#talk','#keep','#parts','#login'].find(q=>!$(q).hidden);if(pudar){pudar.cancel();pudar=null;g.hidden=true;}
+  ['#talk','#keep','#parts','#me','#login','#write'].forEach(q=>$(q).hidden=q!==lembar);
   $('.shade').hidden=!lembar;if(turunan&&!lembar)keluarLembar($(turunan),$('.shade'));$('#home').inert=!!l.jenis;g.inert=!r||!!lembar;
   if(r){g.hidden=false;read(r.data);g.scrollTop=r.gulir;}
   else if(!g.hidden){pudar=g.animate([{opacity:1},{opacity:0}],{duration:200,easing:'ease-in',fill:'forwards'});pudar.onfinish=()=>{g.hidden=true;pudar.cancel();pudar=null;};}
@@ -110,7 +110,7 @@ let pernah=false; // sudah pernah membuka cerita: petunjuk di kartu nggak perlu 
 function card(s){
   const b=el('button','card'),n=s.cut.length;tint(b,s);b.dataset.z=n>150?19:n>90?23:26;
   if(s.k==='horor')b.innerHTML=STAIN;
-  b.append(teks('span','ti',s.t),teks('q','',s.cut),el('span','cap',nama(s)+', '+kinds[s.k][0]+', '+s.w));if(!pernah)b.append(el('span','ajak','Ketuk untuk membaca'));
+  b.append(teks('span','ti',s.t),teks('q','',s.cut),el('span','cap',(s.seri?ketBagian(s)+', ':'')+nama(s)+', '+kinds[s.k][0]+', '+s.w));if(!pernah)b.append(el('span','ajak','Ketuk untuk membaca'));
   b.setAttribute('aria-label','Baca cerita '+s.t+': '+s.cut);return tanda(b,'kartu');
 }
 // Muat di antara tombol atas dan bawah yang sebenarnya: petunjuknya disembunyikan dulu, lalu hurufnya dikecilkan dulu, baru barisnya dibatasi.
@@ -308,13 +308,59 @@ function paragraf(s){
   return out;
 }
 
+/* ---------- Cerita berseri ---------- */
+const nomor=s=>s.seri.findIndex(x=>x.id===s.id),ketBagian=s=>'Bagian '+(nomor(s)+1)+' dari '+s.seri.length;
+const TURUN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.500l6 6 6-6"/></svg>';
+// Pindah bagian mengganti halaman yang sedang dibaca, bukan menumpuk, jadi Kembali langsung ke tempat awal.
+async function pindah(id,arah){
+  const l=atas(),s=await cariCerita(id);if(atas()!==l||nanti)return;
+  const ganti=()=>{const r=atas();if(r.jenis!=='baca')return buka('baca',s);
+    toastOff();Object.assign(r,{data:s,gulir:0,fokus:'',baru:true});jaga=performance.now()+350;tampil();$('#page').scrollTop=0;
+    if(!calm.matches)$('#page').animate([{opacity:0,transform:`translateX(${arah*36}px)`},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.2,.8,.2,1)'});};
+  l.jenis==='bagian'&&tumpuk.at(-2)?.jenis==='baca'?mundur(1,ganti):(l.jenis==='baca'&&simpan(),ganti());
+}
+function kepalaBagian(s){
+  const d=el('div','seri'),b=tanda(el('button','pilih'),'bagian');b.append(teks('span','',ketBagian(s)+(nomor(s)?' · '+s.seri[0].t:'')));b.insertAdjacentHTML('beforeend',TURUN);b.setAttribute('aria-haspopup','dialog');b.onclick=()=>buka('bagian',s);d.append(b);return d;
+}
+function kakiBagian(s){ // di akhir cerita: langsung ke bagian berikutnya
+  const out=[],n=s.seri?nomor(s):-1,z=s.seri?.[n+1],a=s.seri?.[n-1];
+  if(z){const b=tanda(el('button','lanjut'),'lanjut'),t=el('span','ket');t.append(el('span','','Bagian '+(n+2)),teks('strong','',z.t));b.append(sampul(z.id,s.k),t);b.insertAdjacentHTML('beforeend',garis('M5 12h14M13 6l6 6-6 6'));b.onclick=()=>kerja(b,()=>pindah(z.id,1));out.push(b);}
+  else if(s.seri&&!s.me)out.push(el('p','hint','Anda sudah sampai di bagian terakhir saat ini.'));
+  if(s.me&&!z){const b=tanda(el('button','pill','Tulis bagian berikutnya'),'sambung');b.onclick=()=>tulisLanjut(s);out.push(b);}
+  if(a){const b=tanda(el('button','link','‹ Bagian '+n),'sebelum');b.setAttribute('aria-label','Kembali ke bagian '+n+': '+a.t);b.onclick=()=>kerja(b,()=>pindah(a.id,-1));out.push(b);}
+  if(!out.length)return[];const d=el('div','kaki');d.append(...out);return[d];
+}
+function daftarBagian(s){
+  if(!s.seri)s={...s,seri:[{id:s.id,t:s.t}]};
+  const baca=tumpuk.at(-2)?.jenis==='baca'?s.id:'';$('#parth').textContent=s.seri[0].t;
+  const rows=s.seri.map((x,n)=>{const k=el('div','k'),g=tanda(el('button','go'),'bagian'+x.id),z=tahu.get(x.id),no=el('span','no',n+1),t=el('span','ket');
+    t.append(teks('strong','',x.t));if(s.me&&z)t.append(el('span','',SEEN[z.v]));else if(x.id===baca)t.append(el('span','','Sedang dibaca'));
+    if(x.id===baca)g.setAttribute('aria-current','true');g.append(no,t);g.onclick=()=>x.id===baca?mundur():kerja(g,()=>pindah(x.id,n<nomor(s)?-1:1));k.append(g);
+    if(s.me&&z){const b=tanda(el('button','link','Atur'),'atur'+x.id);b.setAttribute('aria-label','Atur '+x.t);b.onclick=()=>buka('aturCerita',z);k.append(b);}return k;});
+  if(s.me){const b=tanda(el('button','pill wide','Tulis bagian berikutnya'),'sambung');b.onclick=()=>tulisLanjut(tahu.get(s.seri.at(-1).id)||s);rows.push(b);}
+  $('#partl').replaceChildren(...rows);
+}
+// Satu seri cukup satu baris di daftar profil.
+function rak(l,satu){
+  const ada=new Set();
+  return l.flatMap(s=>{
+    if(!s.seri)return[satu(s)];const a=s.seri[0];if(ada.has(a.id))return[];ada.add(a.id);
+    const z=tahu.get(a.id)||s,b=buku({...z,t:a.t,id:a.id},s.seri.length+' bagian, '+kinds[s.k][0]);b.classList.add('susun');b.querySelector('.go').onclick=()=>buka('bagian',s);return[b];
+  });
+}
+function tulisLanjut(s){
+  if(!siap())return;
+  if(!berisi(draf))draf={...kosong(),k:s.k,v:s.v}; // draf yang sudah ada isinya dipakai sebagai lanjutannya
+  draf.lanjut={id:s.id,t:s.seri?.[0].t||s.t};buka('tulis1');
+}
+
 /* ---------- Baca lengkap ---------- */
 function read(s){
   const g=$('#page');tint(g,s);g.className=s.k==='horor'?'gelap':'';const l=lapisan('baca',s),judul=l.baru?teks('h2','',s.t):null,baru=l.baru||l.kosong;l.baru=false;l.kosong=baru&&s.b==null;
   const bar=el('div','bar'),x=tanda(el('button','link','‹ Kembali'),'kembali'),row=el('div','row');
   bar.append(x,tanda(musicBtn(el('button','ic mus')),'musik'));x.onclick=()=>mundur();row.append(...buttons(s));
   if(!s.me){const b=tanda(el('button','link lapor','Laporkan'),'lapor');b.setAttribute('aria-label','Laporkan cerita ini');b.onclick=()=>laporkan(s);row.append(b);}
-  const isi=s.b==null?[]:paragraf(s);g.replaceChildren(bar,judul||teks('h2','',s.t),byline(s),...(s.b==null?[tungguan(l)]:isi),row);
+  const isi=s.b==null?[]:paragraf(s);g.replaceChildren(bar,...(s.seri?[kepalaBagian(s)]:[]),judul||teks('h2','',s.t),byline(s),...(s.b==null?[tungguan(l)]:[...isi,...kakiBagian(s)]),row);
   if(baru)tulisHalaman(g,judul,isi);
 }
 
@@ -367,6 +413,7 @@ function lapor(d){
 }
 
 /* ---------- Tulis dan pilih potongan ---------- */
+let lanjut=null; // cerita baru ini lanjutan dari {id,t}
 let pilih=null,kini=null; // pilih = kalimat yang diingat {teks,ke}; kini = rentang yang dipakai sekarang
 const kata=t=>t.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
 function mirip(a,b){const x=kata(a),y=kata(b),n=x.length+y.length;let k=0;for(const w of x){const j=y.indexOf(w);if(j>=0){k++;y.splice(j,1);}}return n?2*k/n:0;} // Dice
@@ -389,10 +436,10 @@ function daftar(on){ // daftar kalimat dibuka atau ditutup di tempat
 $('#gk').onclick=()=>daftar($('#cuts').hidden);
 // Langkah 1 nulis, langkah 2 pengaturan. s = cerita lama yang lagi diubah, kosong kalau cerita baru.
 function langkah(n){$('#s1').hidden=n===2;$('#s2').hidden=n===1;$('#wn').hidden=n===2;$('#wx').textContent=n===1?'Tutup':'‹ Kembali menulis';}
-function tulis1(s){langkah(1);$('#tunda').hidden=!s?.ubahan;cekJudul();}
+function tulis1(s){langkah(1);$('#tunda').hidden=!s?.ubahan;$('#sambung').hidden=!!s||!lanjut;$('#sambung span').textContent=lanjut?'Lanjutan dari “'+lanjut.t+'”.':'';cekJudul();}
 function tulis2(s){langkah(2);$('#siapa').hidden=!!s;$('#pn').textContent='Publik, atas nama '+namaku();cuts();tombol(s);}
 function tombol(s){
-  const v=s?s.v:F.elements.v.value;$('#pnh').hidden=v!=='public';$('#wc').closest('label').hidden=v==='private';
+  const v=s?s.v:F.elements.v.value,seb=!s&&lanjut&&tahu.get(lanjut.id);$('#beda').hidden=!seb||v==='private'||v===seb.v;$('#pnh').hidden=v!=='public';$('#wc').closest('label').hidden=v==='private';
   $('#kini').hidden=!s;$('#kini').textContent=v==='private'?'Cerita ini Private. Hanya Anda yang dapat membacanya.':v==='anon'?'Cerita ini sudah terbit sebagai Anonim. Perubahan akan langsung terlihat oleh pembaca.':'Cerita ini sudah terbit atas nama '+who.name+'. Perubahan akan langsung terlihat oleh pembaca.';
   $('#send').textContent=s?'Simpan perubahan':v==='private'?'Simpan untuk saya sendiri':'Terbitkan sebagai '+(v==='anon'?'Anonim':namaku());
 }
@@ -407,14 +454,14 @@ function next(){
 }
 const F=$('#write form');
 // Isi formulir: draf cerita baru, atau s.ubahan selama ubahan cerita lama belum disimpan. Privasi cerita lama cuma diatur di Atur cerita.
-const kosong=()=>({t:'',b:'',k:'curhat',off:false,pilih:null,v:'private'});
+const kosong=()=>({t:'',b:'',k:'curhat',off:false,pilih:null,v:'private',lanjut:null});
 const asli=s=>({t:s.t,b:s.b,k:s.k,off:!!s.off,pilih:ingat(kalimat(s.b),{teks:s.b.slice(s.at,s.end),at:s.at})});
 // Draf cerita baru tahan refresh. sessionStorage, bukan localStorage: curhat mentah jangan tertinggal di HP atau laptop bersama.
 const LACI='tenang-draf';let draf=ambilDraf(),awetT;
 function ambilDraf(){ // simpanannya bisa nggak ada, dilarang (halaman data:), atau rusak
-  try{const {t,b,k,off,v,pilih:p}=JSON.parse(sessionStorage.getItem(LACI));
+  try{const {t,b,k,off,v,pilih:p,lanjut:j}=JSON.parse(sessionStorage.getItem(LACI));
     if(typeof t==='string'&&typeof b==='string'&&Object.hasOwn(kinds,k)&&['private','anon','public'].includes(v)&&(p===null||typeof p.teks==='string'&&Number.isInteger(p.ke)&&p.ke>=0))
-      return{t,b,k,off:!!off,v,pilih:p&&{teks:p.teks,ke:p.ke}};
+      return{t,b,k,off:!!off,v,pilih:p&&{teks:p.teks,ke:p.ke},lanjut:typeof j?.id==='string'&&typeof j.t==='string'?{id:j.id,t:j.t}:null};
   }catch{}
   return kosong();
 }
@@ -424,15 +471,16 @@ function awet(){ // cuma draf cerita baru; formulir yang lagi memuat cerita lama
   try{berisi(draf)?sessionStorage.setItem(LACI,JSON.stringify(draf)):sessionStorage.removeItem(LACI);}catch{}
 }
 addEventListener('pagehide',awet);
-const grab=s=>({t:$('#wt').value,b:$('#wb').value,k:F.elements.k.value,off:!$('#wc').checked,pilih,...(s?{}:{v:F.elements.v.value})});
-function fill(o){$('#wt').value=o.t;$('#wb').value=o.b;F.elements.k.value=o.k;$('#wc').checked=!o.off;pilih=o.pilih;if(o.v)F.elements.v.value=o.v;}
+const grab=s=>({t:$('#wt').value,b:$('#wb').value,k:F.elements.k.value,off:!$('#wc').checked,pilih,...(s?{}:{v:F.elements.v.value,lanjut})});
+function fill(o){$('#wt').value=o.t;$('#wb').value=o.b;F.elements.k.value=o.k;$('#wc').checked=!o.off;pilih=o.pilih;lanjut=o.lanjut||null;if(o.v)F.elements.v.value=o.v;}
 const muat=s=>fill(s?s.ubahan||asli(s):draf);
 function titip(s){ // formulir ditutup dengan cara apa pun
-  const o=grab(s);if(!s){draf=o;awet();if(berisi(o))toast('Draf tersimpan selama tab ini terbuka. Pilih Tulis untuk melanjutkan.');return;}
+  const o=grab(s);if(!s){if(!berisi(o))o.lanjut=null;draf=o;awet();if(berisi(o))toast('Draf tersimpan selama tab ini terbuka. Pilih Tulis untuk melanjutkan.');return;}
   if(JSON.stringify({...o,t:o.t.trim(),b:rapi(o.b)})===JSON.stringify(asli(s)))delete s.ubahan;
   else{s.ubahan=o;toast('Perubahan belum disimpan ke cerita.');}
 }
 $('#wn').onclick=next;$('#wx').onclick=()=>mundur();
+$('#sambung button').onclick=()=>{lanjut=null;awet();tulis1();$('#wt').focus();};
 $('#tunda button').onclick=()=>{const s=atas().data;delete s.ubahan;muat(s);tampil();};
 $('#wt').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#wb').focus();}};
 $('#s2').onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input'))e.preventDefault();}; // Enter di pilihan jangan sampai menerbitkan
@@ -442,10 +490,10 @@ F.oninput=()=>{clearTimeout(awetT);if(!atas().data)awetT=setTimeout(awet,300);};
 $('#open').onclick=()=>buka('tulis1');
 F.onsubmit=e=>{e.preventDefault();if(nanti||atas().jenis!=='tulis2')return;
   if(!siap())return;
-  const l=atas(),s=l.data,{t,b,k,off,v}=grab(s),isi={t:t.trim(),b:rapi(b),k,off,at:kini.at,end:kini.end,cut:pendek(kini.teks)};
+  const l=atas(),s=l.data,{t,b,k,off,v,lanjut:j}=grab(s),isi={t:t.trim(),b:rapi(b),k,off,at:kini.at,end:kini.end,cut:pendek(kini.teks)};
   kerja($('#send'),async()=>{
     if(s){await panggil('update_story',{p_id:s.id,...isiCerita(isi)});Object.assign(s,isi);if(off)Object.assign(s,{n:0,c0:null,c:null});delete s.ubahan;}
-    else{const z=await buatCerita({...isi,v});if(v!=='private')stories.splice(i,0,z);draf=kosong();}
+    else{const z=await buatCerita({...isi,v,lanjut:j});if(v!=='private')stories.splice(i,0,z);draf=kosong();}
     const beres=()=>s?toast('Perubahan tersimpan.'):kabar(v);
     if(atas()!==l){segar();return beres();} // lembarnya keburu ditutup
     s?muat(s):fill(kosong());awet();mundur(2,beres);
@@ -496,7 +544,7 @@ const TULIS=['Tulis cerita',()=>buka('tulis1')];
 function person(name){
   const o=orang.get(name);
   if(!o)return view('',null,el('h3','',name),o===null?el('p','hint','Profil ini tidak ditemukan. Mungkin namanya sudah diganti.'):tungguan(lapisan('orang',name)));
-  const rows=o.isi.filter(s=>!s.hilang).map(s=>buku(s,kinds[s.k][0]+', '+s.w+', '+suka(s)+' suka')),r=el('section');
+  const rows=rak(o.isi.filter(s=>!s.hilang),s=>buku(s,kinds[s.k][0]+', '+s.w+', '+suka(s)+' suka')),r=el('section');
   const lg=el('button','link','Muat lainnya');lg.onclick=()=>kerja(lg,async()=>{await muatOrang(name,true);segar();});
   r.append(el('h4','','Cerita '+name),...(rows.length?rows:[el('p','hint','Belum ada cerita Publik.')]),...(o.lagi?[lg]:[]));
   view(...TULIS,kartu(name,o.bio,o.avatar,[o.cerita,o.suka,o.pengikut],...(o.aku?[]:[geser(name,o)])),r);hadirkan(lapisan('orang',name),$('#mine'),lapisan('orang',name).asal?380:0);
@@ -504,7 +552,7 @@ function person(name){
 
 /* ---------- Profil ---------- */
 const SEEN={private:'Private',anon:'Anonim',public:'Publik'};
-const KIRI={komentar:'Kembali ke komentar',profil:'Kembali ke profil',baca:'Kembali ke cerita'},PANAH=garis('M15 5l-7 7 7 7'),PLUS=garis('M12 5v14M5 12h14'),PILAH=garis('M4 8h9M19 8h1M4 16h1M11 16h9M13 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0');
+const KIRI={komentar:'Kembali ke komentar',profil:'Kembali ke profil',baca:'Kembali ke cerita',bagian:'Kembali ke daftar bagian'},PANAH=garis('M15 5l-7 7 7 7'),PLUS=garis('M12 5v14M5 12h14'),PILAH=garis('M4 8h9M19 8h1M4 16h1M11 16h9M13 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0');
 // Satu lembar, isinya berganti: profil, ubah profil, atur cerita, profil orang.
 function view(kanan,aksi,...nodes){ // kanan: label tombol +, cuma di halaman profil
   const x=$('#mx'),r=$('#mr');x.innerHTML=PANAH;x.setAttribute('aria-label',KIRI[tumpuk.slice(0,-1).findLast(l=>!mati(l))?.jenis]||'Tutup');
@@ -529,7 +577,7 @@ function me(){
 }
 function ceritaku(own){
   if(!own.length)return[el('p','hint','Belum ada cerita. Gunakan tombol + untuk mulai menulis.')];
-  return[...own.map(s=>{const x=tanda(el('button','link','Atur'),'atur'+s.id);x.setAttribute('aria-label','Atur '+s.t);x.onclick=()=>buka('aturCerita',s);
+  return[...rak(own,s=>{const x=tanda(el('button','link','Atur'),'atur'+s.id);x.setAttribute('aria-label','Atur '+s.t);x.onclick=()=>buka('aturCerita',s);
     return buku(s,SEEN[s.v]+', '+kinds[s.k][0]+(s.v==='private'?'':', '+suka(s)+' suka'),x);}),el('p','hint','Di profil Anda, orang lain hanya melihat cerita Publik.')];
 }
 function diikuti(){
@@ -537,7 +585,7 @@ function diikuti(){
   if(!ikutan.orang.length)return[el('p','hint','Anda belum mengikuti siapa pun. Buka profil penulis, lalu geser tombolnya untuk mengikuti.')];
   const d=el('div','teman'),isi=ikutan.isi.filter(s=>!s.hilang);
   d.append(...ikutan.orang.map(o=>{const b=tanda(el('button'),'teman'+o.name),g=el('span','pot');g.innerHTML=tokoh(o.avatar);b.append(g,el('span','',o.name));b.onclick=()=>buka('orang',o.name);return b;}));
-  return[d,...(isi.length?isi.map(s=>buku(s,'oleh '+s.a+', '+kinds[s.k][0]+', '+s.w)):[el('p','hint','Belum ada cerita Publik dari penulis yang Anda ikuti.')])];
+  return[d,...(isi.length?isi.map(s=>buku(s,(s.seri?ketBagian(s)+', ':'')+'oleh '+s.a+', '+kinds[s.k][0]+', '+s.w)):[el('p','hint','Belum ada cerita Publik dari penulis yang Anda ikuti.')])];
 }
 function pengaturan(){
   const set=el('fieldset');set.append(el('legend','','Tampilan'));
@@ -604,7 +652,7 @@ function meStory(s){
     set.disabled=true;yakin.replaceChildren();
     try{if(v!==s.v)await panggil('set_visibility',{p_id:s.id,p_visibility:v});}catch(e){gambar();return toast(v==='private'||v==='anon'&&s.v==='public'?'Gagal diubah, cerita masih '+SEEN[s.v]+'. '+pesan(e):pesan(e));}
     s.v=v;s.bekas={...s.bekas,...(v==='private'?{}:{[v]:true})};if(v!=='private'&&!stories.includes(s))stories.splice(i,0,s);
-    gambar();lalu?.();
+    gambar();lalu?.();if(s.seri)muatBagian(punyaku()).then(segar);
   };
   [['private','Private, hanya saya'],['anon','Anonim, nama saya disembunyikan'],['public','Publik, atas nama '+who.name]].forEach(([v,x])=>{
     const l=el('label','opt'),q=tanda(el('input'),'v-'+v);q.type='radio';q.name='sv';q.checked=s.v===v;l.append(q,x);set.append(l);
@@ -619,16 +667,18 @@ function meStory(s){
         buka1?'Ya, gunakan nama saya':'Ya, terbitkan',()=>ganti(v,()=>kabar(v)),()=>ganti(s.v)));
       yakin.lastChild.scrollIntoView({block:'nearest'});
     };});
+  const sb=tanda(el('button','link','Tulis bagian berikutnya'),'sambung');sb.onclick=()=>tulisLanjut(s);
+  const beda=s.seri?.some(x=>{const z=tahu.get(x.id);return z&&z.v!==s.v;})?[el('p','hint tanya','Bagian lain dari cerita ini memiliki privasi berbeda. Pembaca hanya melihat bagian dengan privasi yang sama sebagai satu cerita.')]:[];
   const ed=tanda(el('button','pill wide','Ubah tulisan'),'ubah'),del=el('button','link bad','Hapus cerita'),ask=el('div');ed.onclick=()=>kerja(ed,async()=>{const l=atas();await muatIsi(s);if(atas()===l)buka('tulis1',s);});
   del.style.marginTop='14px';ask.append(del);
   del.onclick=()=>{ask.replaceChildren(...tanya('Cerita ini akan dihapus permanen, termasuk suka dan komentarnya.','Ya, hapus',e=>kerja(e.currentTarget,()=>drop(s)),()=>{ask.replaceChildren(del);del.focus();}));ask.querySelector('.link').focus();};
-  view('',null,teks('h3','',s.t),el('p','hint',kinds[s.k][0]+', '+s.w),...(s.tutup?[el('p','hint tanya','Cerita ini sedang disembunyikan karena dilaporkan. Hanya Anda yang dapat melihatnya.')]:[]),set,yakin,...(s.ubahan?[el('p','hint tanya','Ada perubahan yang belum disimpan.')]:[]),ed,ask);
+  view('',null,teks('h3','',s.t),el('p','hint',(s.seri?ketBagian(s)+', ':'')+kinds[s.k][0]+', '+s.w),...(s.tutup?[el('p','hint tanya','Cerita ini sedang disembunyikan karena dilaporkan. Hanya Anda yang dapat melihatnya.')]:[]),set,yakin,...beda,...(s.ubahan?[el('p','hint tanya','Ada perubahan yang belum disimpan.')]:[]),ed,sb,ask);
 }
 async function drop(s){
   const l=atas();await panggil('delete_story',{p_id:s.id});
   const at=stories.indexOf(s);s.hilang=true;tahu.delete(s.id);if(at>=0){stories.splice(at,1);if(at<i)i--;}
   for(let n=past.length;n--;)if(past[n].s===s)past.splice(n,1);
-  drafKomentar.delete(s);if(atas()===l)mundur();else segar();
+  drafKomentar.delete(s);if(atas()===l)mundur();else segar();if(s.seri)muatBagian(punyaku()).then(segar);
 }
 $('#prof').onclick=()=>siap()&&buka('profil');
 draw();
