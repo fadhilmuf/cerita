@@ -64,9 +64,9 @@ addEventListener('popstate',e=>{
 // Menggambar semuanya dari data terbaru. Panggil segar() kalau lapisannya nggak berganti, supaya gulir dan fokusnya ikut.
 function tampil(){
   const l=atas(),r=tumpuk.findLast(x=>x.jenis==='baca'&&!mati(x)),g=$('#page'),lembar=l.jenis&&l!==r?wadah(l):'';
-  batalTutup($('#me'));if(pudar){pudar.cancel();pudar=null;g.hidden=true;}
+  batalTutup();const turunan=['#talk','#keep','#login'].find(q=>!$(q).hidden);if(pudar){pudar.cancel();pudar=null;g.hidden=true;}
   ['#talk','#keep','#me','#login','#write'].forEach(q=>$(q).hidden=q!==lembar);
-  $('.shade').hidden=!lembar;$('#home').inert=!!l.jenis;g.inert=!r||!!lembar;
+  $('.shade').hidden=!lembar;if(turunan&&!lembar)keluarLembar($(turunan),$('.shade'));$('#home').inert=!!l.jenis;g.inert=!r||!!lembar;
   if(r){g.hidden=false;read(r.data);g.scrollTop=r.gulir;}
   else if(!g.hidden){pudar=g.animate([{opacity:1},{opacity:0}],{duration:200,easing:'ease-in',fill:'forwards'});pudar.onfinish=()=>{g.hidden=true;pudar.cancel();pudar=null;};}
   if(!busy)draw();
@@ -559,7 +559,7 @@ function hapusAkun(){
 }
 function privasi(){const p=el('p','hint'),a=el('a','','Kebijakan privasi');a.href='privasi.html';p.append(a);return p;}
 async function sudahMasuk(token){
-  const l=atas(),b=$('#login .google');b.replaceChildren(el('p','hint','Sedang masuk…'));
+  const l=atas(),b=$('#login .google');b.replaceChildren(el('p','hint','Sedang masuk…'));l.tombol=false;
   try{await masukToken(token);}catch{
     if(!uid){if(tumpuk.includes(l))segar();return toast('Belum berhasil masuk. Silakan coba lagi.');}
   }
@@ -567,9 +567,14 @@ async function sudahMasuk(token){
   if(l.jenis==='masuk'&&atas()===l)mundur(1,lalu);else{segar();lalu();}
 }
 function masuk(){ // ukuran sedang: tombolnya polos, tanpa nama dan email akun
-  const b=$('#login .google'),l=atas();b.replaceChildren(el('p','hint','Memuat…'));
-  siapGoogle(sudahMasuk).then(()=>{if(atas()!==l)return;b.replaceChildren();google.accounts.id.renderButton(b,{theme:'outline',size:'medium',shape:'pill',text:'continue_with',locale:'id'});},
-    ()=>{const c=el('button','pill','Masuk dengan Google');c.onclick=()=>kerja(c,masukGoogle);b.replaceChildren(c);});
+  const b=$('#login .google'),l=atas();if(l.tombol)return;l.tombol=true; // digambar sekali per pembukaan, supaya tombolnya nggak berkedip
+  const tunggu=el('p','hint','Memuat…'),w=el('div','gsi');b.replaceChildren(tunggu);
+  siapGoogle(sudahMasuk).then(()=>{
+    if(atas()!==l)return;b.append(w);google.accounts.id.renderButton(w,{theme:'outline',size:'medium',shape:'pill',text:'continue_with',locale:'id'});
+    // Google mengganti tombolnya di tengah jalan dan ukurannya sempat berubah: ditampilkan setelah tenang.
+    let sudah=false;const tampilkan=()=>{if(sudah)return;sudah=true;tunggu.remove();w.classList.add('jadi');};
+    w.querySelector('iframe')?.addEventListener('load',()=>setTimeout(tampilkan,200));setTimeout(tampilkan,1500);
+  },()=>{const c=el('button','pill','Masuk dengan Google');c.onclick=()=>kerja(c,masukGoogle);b.replaceChildren(c);});
 }
 let drafProfil=null; // ketikan di Ubah profil yang belum disimpan
 function meEdit(){

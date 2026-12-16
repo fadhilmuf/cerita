@@ -39,9 +39,16 @@ function keluarGerbang(lembar,asal){
   if(calm.matches)return;
   lembar.hidden=false;lembar.inert=true;
   const a=tutupan=lembar.animate([{clipPath:bulatan(asal,penuh(asal))},{clipPath:bulatan(asal,0)}],{duration:460,easing:'cubic-bezier(.5,0,.2,1)',fill:'forwards'});
-  a.onfinish=()=>{if(tutupan===a){lembar.hidden=true;batalTutup(lembar);}};
+  a.onfinish=()=>tutupan===a&&batalTutup();
 }
-function batalTutup(lembar){if(tutupan){const a=tutupan;tutupan=null;a.cancel();lembar.inert=false;}}
+// Lembar bawah turun lagi waktu ditutup, dan latarnya kembali terang.
+function keluarLembar(lembar,latar){
+  if(calm.matches)return;
+  lembar.hidden=latar.hidden=false;lembar.inert=latar.inert=true;const o={duration:240,easing:'cubic-bezier(.4,0,.8,.4)',fill:'forwards'};
+  const a=tutupan=lembar.animate([{transform:'none'},{transform:'translateY(100%)'}],o),z=latar.animate([{opacity:1},{opacity:0}],o);
+  a.lain=()=>{z.cancel();latar.hidden=true;latar.inert=false;};a.onfinish=()=>tutupan===a&&batalTutup();
+}
+function batalTutup(){if(!tutupan)return;const a=tutupan,e=a.effect.target;tutupan=null;e.hidden=true;e.inert=false;a.lain?.();a.cancel();}
 
 // Isi profil datang berurutan. Kalau digambar ulang di tengah jalan (datanya baru sampai), geraknya lanjut, nggak mengulang.
 function hadirkan(l,wadah,tunda){
