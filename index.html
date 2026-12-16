@@ -8,12 +8,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<script src="js/tema.js"></script>
 <link rel="stylesheet" href="css/main.css">
 </head>
 <body>
 <div class="phone">
   <div id="home">
-    <div class="hd"><button class="ic mus"></button><div><button class="ic bm" id="saved"></button><button class="ic" id="prof" aria-label="Profil"></button><button id="open">Tulis</button></div></div>
+    <div class="hd"><div><button class="ic mus"></button><button class="ic" id="tema"></button></div><div><button class="ic bm" id="saved"></button><button class="ic" id="prof" aria-label="Profil"></button><button id="open">Tulis</button></div></div>
     <div id="pile"></div>
     <div id="big" aria-hidden="true"></div>
     <div id="peek" aria-live="polite"></div>
@@ -28,7 +29,7 @@
   <div class="sheet" id="keep" role="dialog" aria-modal="true" aria-label="Baca nanti" hidden>
     <div class="top"><h2>Baca nanti</h2><button class="link x">Tutup</button></div><div id="kept"></div></div>
   <div class="sheet" id="me" role="dialog" aria-modal="true" aria-label="Profil" hidden>
-    <div class="top"><button class="link" id="mx"></button><button class="link" id="mr"></button></div><div id="mine"></div></div>
+    <div class="top"><button class="bulat" id="mx"></button><button class="bulat isi" id="mr"></button></div><div id="mine"></div></div>
   <div class="sheet" id="login" role="dialog" aria-modal="true" aria-labelledby="loginh" hidden>
     <h2 id="loginh">Masuk ke Cerita</h2><p>Untuk menulis, menyimpan, dan berkomentar.</p><div class="google"></div>
     <p class="hint">Nama dan email Google Anda tidak ditampilkan kepada pengguna lain. <a href="privasi.html">Kebijakan privasi</a></p><button class="link x">Nanti saja</button></div>
@@ -56,6 +57,7 @@
 <script src="js/supabase.js"></script>
 <script src="js/config.js"></script>
 <script src="js/data.js"></script>
+<script src="js/gambar.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@ let stories=[]; // tumpukan kartu di halaman depan
 let uid=null,who; // who: undefined = belum tahu, null = belum punya nama pena, {name,bio} = siap
 
 const PESAN={LOGIN_REQUIRED:'Silakan masuk terlebih dahulu.',NO_PROFILE:'Silakan pilih nama pena terlebih dahulu.',PEN_INVALID:'Nama itu tidak dapat digunakan. Silakan pilih nama lain.',PEN_TAKEN:'Nama pena itu sudah digunakan. Silakan pilih nama lain.',
-  INVALID_INPUT:'Isian belum sesuai. Silakan periksa kembali.',NOT_FOUND:'Cerita ini sudah dihapus atau ditutup oleh penulisnya.',BLOCKED:'Akun Anda sedang dibatasi, sehingga belum dapat menulis.',
+  INVALID_INPUT:'Isian belum sesuai. Silakan periksa kembali.',PROFILE_GONE:'Profil ini tidak ditemukan. Mungkin namanya sudah diganti.',NOT_FOUND:'Cerita ini sudah dihapus atau ditutup oleh penulisnya.',BLOCKED:'Akun Anda sedang dibatasi, sehingga belum dapat menulis.',
   DAILY_LIMIT:'Batasnya 10 cerita per hari. Silakan lanjutkan besok.',COMMENT_LIMIT:'Batas komentar hari ini sudah tercapai. Silakan lanjutkan besok.',COMMENT_GONE:'Komentar ini sudah dihapus.',ALREADY_REPORTED:'Anda sudah pernah melaporkan ini.',PUTUS:'Belum terhubung. Silakan coba beberapa saat lagi.'};
 const pesan=e=>PESAN[e.message]||'Koneksi gagal dan perubahan belum tersimpan. Silakan coba lagi.';
 async function panggil(nama,isi){
@@ -50,11 +50,27 @@ function muatFeed(){
   })();
 }
 async function muatAkun(){
-  const {data,error}=await sb.from('profiles').select('pen_name,bio').maybeSingle();if(error)throw Error(error.message);
-  who=data?{name:data.pen_name,bio:data.bio}:null;
+  const {data,error}=await sb.from('profiles').select('pen_name,bio,avatar').maybeSingle();if(error)throw Error(error.message);
+  who=data?{name:data.pen_name,bio:data.bio,avatar:data.avatar,pengikut:null}:null;
   if(who)await Promise.all([muatPunya(),panggil('my_saves').then(r=>r.forEach(kenal))]);
 }
 const muatPunya=async()=>(await panggil('my_stories')).forEach(kenal);
+let ikutan=null; // {orang:[{name,avatar}],isi:[cerita Publik mereka]}
+async function muatIkutan(){
+  const [o,r]=await Promise.all([panggil('my_follows'),panggil('followed_stories')]);
+  ikutan={orang:o.map(x=>({name:x.pen_name,avatar:x.avatar})),isi:r.map(kenal)};
+}
+async function muatProfil(){
+  const [p]=await Promise.all([panggil('get_profile',{p_pen_name:who.name}),muatPunya(),muatIkutan()]);
+  if(p[0])who.pengikut=p[0].follower_count;
+}
+// Sama seperti suka: tampil dulu, dikirim di belakang, dan geseran cepat cukup mengirim keadaan terakhirnya.
+async function kirimIkuti(name,o){
+  if(o.kirim)return;o.kirim=true;let v;
+  try{do{v=o.ikut;await panggil('set_follow',{p_pen_name:name,p_on:v});}while(v!==o.ikut);muatIkutan().catch(()=>{});}
+  catch(e){if(o.ikut===v){o.ikut=!v;o.pengikut+=v?-1:1;}segar();toast(pesan(e));}
+  o.kirim=false;
+}
 async function muatIsi(s){
   if(s.b!=null)return;
   await (s.ambil??=(async()=>{
@@ -67,7 +83,7 @@ const orang=new Map(); // nama pena -> {bio,isi,lagi}, atau null kalau nggak ket
 async function muatOrang(n,lanjut){
   const o=lanjut&&orang.get(n),z=o&&o.isi.at(-1);
   const [p,r]=await Promise.all([o?[o]:panggil('get_profile',{p_pen_name:n}),panggil('author_stories',{p_pen_name:n,...(z?{p_before_at:z.wkt,p_before_id:z.id}:{})})]);
-  orang.set(n,p[0]?{bio:p[0].bio,isi:[...(o?o.isi:[]),...r.map(kenal)],lagi:r.length===30}:null);
+  orang.set(n,p[0]?{...(o||{bio:p[0].bio,avatar:p[0].avatar,cerita:p[0].story_count,suka:p[0].like_count,pengikut:p[0].follower_count,ikut:p[0].is_following,aku:p[0].is_me}),isi:[...(o?o.isi:[]),...r.map(kenal)],lagi:r.length===30}:null);
 }
 // Suka dan simpanan: tampil dulu, dikirim di belakang. Ketukan cepat cukup mengirim keadaan terakhirnya.
 async function kirimTanda(s,f){
@@ -118,7 +134,7 @@ async function masukToken(token){
 // Yang sudah terlanjur dimuat sebagai tamu diambil ulang, supaya tanda suka, simpanan, dan cerita sendiri benar.
 async function segarkanAkun(){
   const n=stories.length;let sudah=0;
-  for(const s of tahu.values())s.c=null;orang.clear();
+  for(const s of tahu.values())s.c=null;orang.clear();ikutan=null;
   await Promise.all([muatAkun(),(async()=>{await umpan.jalan;Object.assign(umpan,{akhir:null,habis:false});do{await muatFeed();sudah+=30;}while(sudah<n&&!umpan.habis&&!umpan.gagal);})()]);
 }
 // Cadangan kalau skrip Google diblokir: pindah halaman lewat Supabase.
