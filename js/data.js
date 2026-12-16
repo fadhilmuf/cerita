@@ -7,7 +7,7 @@ let stories=[]; // tumpukan kartu di halaman depan
 let uid=null,who; // who: undefined = belum tahu, null = belum punya nama pena, {name,bio} = siap
 
 const PESAN={LOGIN_REQUIRED:'Silakan masuk terlebih dahulu.',NO_PROFILE:'Silakan pilih nama pena terlebih dahulu.',PEN_INVALID:'Nama itu tidak dapat digunakan. Silakan pilih nama lain.',PEN_TAKEN:'Nama pena itu sudah digunakan. Silakan pilih nama lain.',
-  INVALID_INPUT:'Isian belum sesuai. Silakan periksa kembali.',PROFILE_GONE:'Profil ini tidak ditemukan. Mungkin namanya sudah diganti.',NOT_FOUND:'Cerita ini sudah dihapus atau ditutup oleh penulisnya.',BLOCKED:'Akun Anda sedang dibatasi, sehingga belum dapat menulis.',
+  FORBIDDEN:'Hanya admin yang dapat melakukan ini.',INVALID_INPUT:'Isian belum sesuai. Silakan periksa kembali.',PROFILE_GONE:'Profil ini tidak ditemukan. Mungkin namanya sudah diganti.',NOT_FOUND:'Cerita ini sudah dihapus atau ditutup oleh penulisnya.',BLOCKED:'Akun Anda sedang dibatasi, sehingga belum dapat menulis.',
   DAILY_LIMIT:'Batasnya 10 cerita per hari. Silakan lanjutkan besok.',COMMENT_LIMIT:'Batas komentar hari ini sudah tercapai. Silakan lanjutkan besok.',COMMENT_GONE:'Komentar ini sudah dihapus.',ALREADY_REPORTED:'Anda sudah pernah melaporkan ini.',PUTUS:'Belum terhubung. Silakan coba beberapa saat lagi.'};
 const pesan=e=>PESAN[e.message]||'Koneksi gagal dan perubahan belum tersimpan. Silakan coba lagi.';
 async function panggil(nama,isi){
@@ -50,6 +50,11 @@ async function cariCerita(id){ // bagian lain yang mungkin belum pernah dimuat, 
   if(!s||s.b==null){const [r]=await panggil('get_story',{p_id:id});if(!r)throw Error('NOT_FOUND');s=kenal(r);}
   if(!s.seri)await muatBagian([s]);return s;
 }
+// Nama yang bercentang atau admin, diambil sekali. Gagal memuatnya cuma membuat centangnya nggak tampil.
+const lencana=new Map();
+async function muatLencana(){try{const r=await panggil('badges');lencana.clear();for(const x of r)lencana.set(x.pen_name,{sah:x.verified,admin:x.is_admin});}catch{}}
+let aduan=null; // khusus admin: {cerita:[...],komentar:[...]} yang dilaporkan
+async function muatAduan(){const [cerita,komentar]=await Promise.all([panggil('admin_reports'),panggil('admin_comment_reports')]);aduan={cerita,komentar};}
 const umpan={akhir:null,habis:false,gagal:false,jalan:null};
 function muatFeed(){
   if(umpan.jalan||umpan.habis)return umpan.jalan;
@@ -67,6 +72,7 @@ function muatFeed(){
 async function muatAkun(){
   const {data,error}=await sb.from('profiles').select('pen_name,bio,avatar').maybeSingle();if(error)throw Error(error.message);
   who=data?{name:data.pen_name,bio:data.bio,avatar:data.avatar,pengikut:null}:null;
+  if(who)who.admin=await panggil('is_admin').then(x=>x===true,()=>false);
   if(who)await Promise.all([muatPunya(),panggil('my_saves').then(r=>muatBagian(r.map(kenal)))]);
 }
 const muatPunya=async()=>muatBagian((await panggil('my_stories')).map(kenal));
@@ -76,8 +82,8 @@ async function muatIkutan(){
   const isi=r.map(kenal);await muatBagian(isi);ikutan={orang:o.map(x=>({name:x.pen_name,avatar:x.avatar})),isi};
 }
 async function muatProfil(){
-  const [p]=await Promise.all([panggil('get_profile',{p_pen_name:who.name}),muatPunya(),muatIkutan()]);
-  if(p[0])who.pengikut=p[0].follower_count;
+  const [p]=await Promise.all([panggil('get_profile',{p_pen_name:who.name}),muatPunya(),muatIkutan(),who.admin&&muatAduan()]);
+  if(p[0]){who.pengikut=p[0].follower_count;who.no=p[0].member_no;}
 }
 // Sama seperti suka: tampil dulu, dikirim di belakang, dan geseran cepat cukup mengirim keadaan terakhirnya.
 async function kirimIkuti(name,o){
@@ -99,7 +105,7 @@ async function muatOrang(n,lanjut){
   const o=lanjut&&orang.get(n),z=o&&o.isi.at(-1);
   const [p,r]=await Promise.all([o?[o]:panggil('get_profile',{p_pen_name:n}),panggil('author_stories',{p_pen_name:n,...(z?{p_before_at:z.wkt,p_before_id:z.id}:{})})]);
   const baru=r.map(kenal);await muatBagian(baru);
-  orang.set(n,p[0]?{...(o||{bio:p[0].bio,avatar:p[0].avatar,cerita:p[0].story_count,suka:p[0].like_count,pengikut:p[0].follower_count,ikut:p[0].is_following,aku:p[0].is_me}),isi:[...(o?o.isi:[]),...baru],lagi:r.length===30}:null);
+  orang.set(n,p[0]?{...(o||{bio:p[0].bio,avatar:p[0].avatar,cerita:p[0].story_count,suka:p[0].like_count,pengikut:p[0].follower_count,ikut:p[0].is_following,no:p[0].member_no,aku:p[0].is_me}),isi:[...(o?o.isi:[]),...baru],lagi:r.length===30}:null);
 }
 // Suka dan simpanan: tampil dulu, dikirim di belakang. Ketukan cepat cukup mengirim keadaan terakhirnya.
 async function kirimTanda(s,f){

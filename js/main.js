@@ -14,6 +14,7 @@ const past=[]; // kartu yang sudah lewat: {s, dir, fresh}
 const tampak=s=>s.v!=='private'&&!s.hilang,cur=()=>stories.slice(i).find(tampak),balik=()=>past.findLastIndex(x=>tampak(x.s));
 // Label penulis dihitung waktu menggambar, jadi ikut berubah kalau nama pena atau privasinya diganti.
 const nama=s=>!s.me?s.a:s.v==='private'?'Hanya Anda yang dapat melihat':'Anda, sebagai '+(s.v==='anon'?'Anonim':namaku());
+const centang=n=>{if(!lencana.get(n)?.sah)return[];const c=el('span','sah');c.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 1.500l2.900 2.200 3.600-.1 1 3.500 3 2-1.200 3.400 1.200 3.400-3 2-1 3.500-3.600-.1L12 23.500l-2.900-2.200-3.600.1-1-3.500-3-2 1.200-3.400-1.200-3.400 3-2 1-3.500 3.600.1z"/><path d="M7.700 12.500l3 3 5.600-6"/></svg>';c.setAttribute('role','img');c.setAttribute('aria-label','Terverifikasi');return[c];};
 const namaku=()=>who?.name||'nama pena Anda';
 const tint=(e,s)=>{e.style.setProperty('--bg',`var(--k-${s.k})`);e.style.setProperty('--fg',`var(--t-${s.k})`);};
 
@@ -22,7 +23,7 @@ const tint=(e,s)=>{e.style.setProperty('--bg',`var(--k-${s.k})`);e.style.setProp
 const tumpuk=[],alas={}; // {jenis,data,gulir,fokus}; alas = halaman depan
 const LAPIS={ // [wadah, bagian yang menggulir, fokus awal, penggambar]
   baca:['#page','#page','.bar .link',s=>read(s)],komentar:['#talk','#list','#say',s=>talk(s)],simpanan:['#keep','#kept','.x',()=>keep()],bagian:['#parts','#partl','.x',s=>daftarBagian(s)],
-  profil:['#me','#mine','#mx',()=>me()],ubahProfil:['#me','#mine','#mx',()=>meEdit()],aturCerita:['#me','#mine','#mx',s=>meStory(s)],orang:['#me','#mine','#mx',n=>person(n)],pengaturan:['#me','#mine','#mx',()=>pengaturan()],lapor:['#me','#mine','#mx',d=>lapor(d)],masuk:['#login','#login','.x',()=>masuk()],
+  profil:['#me','#mine','#mx',()=>me()],ubahProfil:['#me','#mine','#mx',()=>meEdit()],aturCerita:['#me','#mine','#mx',s=>meStory(s)],orang:['#me','#mine','#mx',n=>person(n)],laporan:['#me','#mine','#mx',()=>laporan()],pengaturan:['#me','#mine','#mx',()=>pengaturan()],lapor:['#me','#mine','#mx',d=>lapor(d)],masuk:['#login','#login','.x',()=>masuk()],
   tulis1:['#write','#wb','#wt',s=>tulis1(s)],tulis2:['#write','#s2','#wx',s=>tulis2(s)]};
 const atas=()=>tumpuk.at(-1)||alas,wadah=l=>l.jenis?LAPIS[l.jenis][0]:'#home';
 const kunci=e=>e?.id?'#'+e.id:e?.dataset?.f?`[data-f="${e.dataset.f}"]`:'';
@@ -77,7 +78,7 @@ function tampil(){
 }
 const segar=()=>{simpan();tampil();};
 // Isi lapisan yang baru dibuka diambil di belakang, lalu digambar ulang kalau lapisannya masih di atas.
-const AMBIL={baca:s=>s.b==null&&muatIsi(s),komentar:s=>muatKomentar(s),orang:n=>muatOrang(n),profil:()=>who&&muatProfil()};
+const AMBIL={baca:s=>s.b==null&&muatIsi(s),komentar:s=>muatKomentar(s),orang:n=>muatOrang(n),profil:()=>who&&muatProfil(),laporan:()=>muatAduan()};
 async function ambil(l){
   const p=AMBIL[l.jenis]?.(l.data);if(!p)return;l.gagal='';
   try{await p;}catch(e){
@@ -110,7 +111,8 @@ let pernah=false; // sudah pernah membuka cerita: petunjuk di kartu nggak perlu 
 function card(s){
   const b=el('button','card'),n=s.cut.length;tint(b,s);b.dataset.z=n>150?19:n>90?23:26;
   if(s.k==='horor')b.innerHTML=STAIN;
-  b.append(teks('span','ti',s.t),teks('q','',s.cut),el('span','cap',(s.seri?ketBagian(s)+', ':'')+nama(s)+', '+kinds[s.k][0]+', '+s.w));if(!pernah)b.append(el('span','ajak','Ketuk untuk membaca'));
+  const ket=el('span','cap',(s.seri?ketBagian(s)+', ':'')+nama(s));ket.append(...(s.v==='public'?centang(s.me?who?.name:s.a):[]),', '+kinds[s.k][0]+', '+s.w);
+  b.append(teks('span','ti',s.t),teks('q','',s.cut),ket);if(!pernah)b.append(el('span','ajak','Ketuk untuk membaca'));
   b.setAttribute('aria-label','Baca cerita '+s.t+': '+s.cut);return tanda(b,'kartu');
 }
 // Muat di antara tombol atas dan bawah yang sebenarnya: petunjuknya disembunyikan dulu, lalu hurufnya dikecilkan dulu, baru barisnya dibatasi.
@@ -360,8 +362,16 @@ function read(s){
   const bar=el('div','bar'),x=tanda(el('button','link','‹ Kembali'),'kembali'),row=el('div','row');
   bar.append(x,tanda(musicBtn(el('button','ic mus')),'musik'));x.onclick=()=>mundur();row.append(...buttons(s));
   if(!s.me){const b=tanda(el('button','link lapor','Laporkan'),'lapor');b.setAttribute('aria-label','Laporkan cerita ini');b.onclick=()=>laporkan(s);row.append(b);}
+  if(!s.me&&who?.admin)row.append(hapusAdmin(s));
   const isi=s.b==null?[]:paragraf(s);g.replaceChildren(bar,...(s.seri?[kepalaBagian(s)]:[]),judul||teks('h2','',s.t),byline(s),...(s.b==null?[tungguan(l)]:[...isi,...kakiBagian(s)]),row);
   if(baru)tulisHalaman(g,judul,isi);
+}
+
+// Admin menghapus cerita orang langsung dari halamannya, ditanya dulu.
+function hapusAdmin(s){
+  const d=el('div','adm'),h=tanda(el('button','link bad','Hapus sebagai admin'),'hapusAdmin');d.append(h);
+  h.onclick=()=>{jaga=performance.now()+350;d.replaceChildren(...tanya('Cerita “'+s.t+'” akan dihapus permanen dari web, termasuk suka dan komentarnya.','Ya, hapus',e=>kerja(e.currentTarget,async()=>{await drop(s,'admin_delete_story');toast('Cerita sudah dihapus.');}),()=>{d.replaceChildren(h);h.focus();}));d.querySelector('.link').focus();d.scrollIntoView({block:'nearest'});};
+  return d;
 }
 
 /* ---------- Lembar bawah ---------- */
@@ -375,7 +385,7 @@ function keep(){
 $('#saved').onclick=$('#later').onclick=()=>siap()&&buka('simpanan');
 const drafKomentar=new Map(); // cerita -> komentar yang belum dikirim
 function talk(s){
-  $('#list').replaceChildren(...(!s.c?[tungguan(lapisan('komentar',s))]:s.c.length?s.c.map((k,x)=>{const n=sebut(k),t=k.t,p=el('div','c'),go=open1(k,s),b=el(go?'button':'div','nm');b.append(el('span','av',n[0]),el('span','',n));if(go){tanda(b,'nama'+x).onclick=go;b.setAttribute('aria-label','Buka profil '+n);}
+  $('#list').replaceChildren(...(!s.c?[tungguan(lapisan('komentar',s))]:s.c.length?s.c.map((k,x)=>{const n=sebut(k),t=k.t,p=el('div','c'),go=open1(k,s),b=el(go?'button':'div','nm');b.append(el('span','av',n[0]),el('span','',n),...(k.pen?[]:centang(k.me?who?.name:k.n)));if(go){tanda(b,'nama'+x).onclick=go;b.setAttribute('aria-label','Buka profil '+n);}
     const r=el('div','sisi');r.append(b,tarik(s,k,x));p.append(r,teks('span','',t));return p;}):[el('p','hint','Belum ada komentar. Jadilah yang pertama.')]));
   $('#as').textContent=!who?'Silakan masuk untuk berkomentar.':'Tampil sebagai '+(!s.me?who.name+'.':s.v==='anon'?'Penulis. Nama Anda tidak ditampilkan.':'Penulis, terhubung ke profil '+who.name+'.');
   $('#say').value=drafKomentar.get(s)||'';$('#say').oninput=()=>drafKomentar.set(s,$('#say').value);
@@ -384,7 +394,7 @@ function talk(s){
 // k = komentarnya, bukan nomornya, supaya nggak ketukar.
 function tarik(s,k,x){
   const r=el('div'),h=tanda(el('button','link','Hapus'),'tarik'+x),y=el('button','link bad','Ya, hapus'),n=el('button','link','Batal');
-  const siapa=k.me?'Anda':sebut(k),lp=tanda(el('button','link lapor','Laporkan'),'lapor'+x),awal=[...(k.me?[]:[lp]),...(k.me||s.me?[h]:[])];
+  const siapa=k.me?'Anda':sebut(k),lp=tanda(el('button','link lapor','Laporkan'),'lapor'+x),awal=[...(k.me?[]:[lp]),...(k.me||s.me||who?.admin?[h]:[])];
   h.setAttribute('aria-label','Hapus komentar '+siapa);lp.setAttribute('aria-label','Laporkan komentar '+siapa);r.setAttribute('role','group');r.setAttribute('aria-label','Pilihan komentar '+siapa);r.append(...awal);
   const tukar=(...b)=>{jaga=performance.now()+350;r.replaceChildren(...b);b.at(-1).focus();}; // ketukan dobel jangan langsung kena Ya
   h.onclick=()=>tukar(y,n);n.onclick=()=>tukar(...awal);lp.onclick=()=>laporkan(s,k);
@@ -503,7 +513,7 @@ Object.entries(kinds).forEach(([k,[n]],x)=>{const l=el('label','opt'),r=el('inpu
 /* ---------- Profil orang lain ---------- */
 function byline(s){
   const p=el('p','m');if(s.me||s.v!=='public'){p.textContent=(s.me?'':'oleh ')+nama(s)+', '+kinds[s.k][0];return p;}
-  const b=tanda(el('button','by',s.a),'penulis');b.setAttribute('aria-label','Buka profil '+s.a);b.onclick=()=>buka('orang',s.a);p.append('oleh ',b,', '+kinds[s.k][0]);return p;
+  const b=tanda(el('button','by',s.a),'penulis');b.setAttribute('aria-label','Buka profil '+s.a);b.onclick=()=>buka('orang',s.a);p.append('oleh ',b,...centang(s.a),', '+kinds[s.k][0]);return p;
 }
 // Nama di komentar. Penulis cerita Anonim sengaja nggak punya tautan ke profilnya.
 function open1(k,s){
@@ -513,10 +523,12 @@ function open1(k,s){
 // Kartu profil, dipakai bersama oleh profil sendiri dan profil orang lain.
 const garis=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const BUKU=garis('M12 6.500C10 5 7 4.500 3.500 4.800v13.400c3.500-.3 6.500.2 8.500 1.800 2-1.600 5-2.100 8.500-1.800V4.800C17 4.500 14 5 12 6.500zM12 6.500V20'),USER='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20.5c.8-4 4-6 8-6s7.2 2 8 6" stroke-linecap="round"/></svg>';
-function kartu(name,bio,avatar,angka,...aksi){
+const nomorAnggota=n=>n==null?'…':String(n).padStart(5,'0');
+function kartu(name,bio,avatar,no,angka,...aksi){
   const c=el('section','pf'),g=el('div','potret'),st=el('div','angka');g.innerHTML=tokoh(avatar);
   [BUKU,HEART,USER].forEach((ikon,x)=>{const d=el('div'),b=el('b');b.innerHTML=ikon;b.append(angka[x]??'…');d.append(b,el('span','',['Cerita','Suka','Pengikut'][x]));st.append(d);});
-  c.append(g,el('h3','',name),...(bio?[teks('p','bio',bio)]:[]),st,...aksi);return c;
+  const h=el('h3','',name),a=el('div','anggota');h.append(...centang(name));a.append(el('span','','Anggota '+nomorAnggota(no)));if(lencana.get(name)?.admin)a.append(el('b','','Admin'));
+  c.append(g,h,a,...(bio?[teks('p','bio',bio)]:[]),st,...aksi);return c;
 }
 function buku(s,ket,...aksi){ // satu baris cerita dengan sampulnya
   const k=el('div','k'),g=tanda(el('button','go'),'baca'+s.id),t=el('span','ket');
@@ -547,7 +559,7 @@ function person(name){
   const rows=rak(o.isi.filter(s=>!s.hilang),s=>buku(s,kinds[s.k][0]+', '+s.w+', '+suka(s)+' suka')),r=el('section');
   const lg=el('button','link','Muat lainnya');lg.onclick=()=>kerja(lg,async()=>{await muatOrang(name,true);segar();});
   r.append(el('h4','','Cerita '+name),...(rows.length?rows:[el('p','hint','Belum ada cerita Publik.')]),...(o.lagi?[lg]:[]));
-  view(...TULIS,kartu(name,o.bio,o.avatar,[o.cerita,o.suka,o.pengikut],...(o.aku?[]:[geser(name,o)])),r);hadirkan(lapisan('orang',name),$('#mine'),lapisan('orang',name).asal?380:0);
+  view(...TULIS,kartu(name,o.bio,o.avatar,o.no,[o.cerita,o.suka,o.pengikut],...(o.aku?[]:[geser(name,o)])),r);hadirkan(lapisan('orang',name),$('#mine'),lapisan('orang',name).asal?380:0);
 }
 
 /* ---------- Profil ---------- */
@@ -570,10 +582,11 @@ function me(){
   const own=punyaku(),aksi=el('div','aksi'),u=tanda(el('button','pill','Ubah profil'),'ubahProfil'),sv=tanda(el('button','bulat'),'simpanan'),pg=tanda(el('button','bulat'),'pengaturan');
   u.onclick=()=>buka('ubahProfil');sv.innerHTML=MARK;sv.setAttribute('aria-label','Baca nanti, '+tersimpan().length+' cerita');sv.onclick=()=>buka('simpanan');
   pg.innerHTML=PILAH;pg.setAttribute('aria-label','Pengaturan');pg.onclick=()=>buka('pengaturan');aksi.append(u,sv,pg);
+  if(who.admin){const b=tanda(el('button','bulat'),'laporan'),n=aduan?aduanBaru():0;b.innerHTML=BENDERA;if(n)b.append(el('span','jml',n));b.setAttribute('aria-label','Laporan, '+n+' menunggu');b.onclick=()=>buka('laporan');aksi.append(b);}
   const r=el('section'),tab=el('div','tab');
   [['cerita','Cerita Anda'],['ikutan','Diikuti']].forEach(([k,x])=>{const b=tanda(el('button','',x),'tab-'+k);b.setAttribute('aria-pressed',tabProfil===k);b.onclick=()=>{tabProfil=k;segar();};tab.append(b);});
   r.append(tab,...(tabProfil==='cerita'?ceritaku(own):diikuti()));
-  view(...TULIS,kartu(who.name,who.bio,who.avatar,[own.length,own.reduce((n,s)=>n+suka(s),0),who.pengikut],aksi),r);hadirkan(lapisan('profil'),$('#mine'),380);
+  view(...TULIS,kartu(who.name,who.bio,who.avatar,who.no,[own.length,own.reduce((n,s)=>n+suka(s),0),who.pengikut],aksi),r);hadirkan(lapisan('profil'),$('#mine'),380);
 }
 function ceritaku(own){
   if(!own.length)return[el('p','hint','Belum ada cerita. Gunakan tombol + untuk mulai menulis.')];
@@ -586,6 +599,31 @@ function diikuti(){
   const d=el('div','teman'),isi=ikutan.isi.filter(s=>!s.hilang);
   d.append(...ikutan.orang.map(o=>{const b=tanda(el('button'),'teman'+o.name),g=el('span','pot');g.innerHTML=tokoh(o.avatar);b.append(g,el('span','',o.name));b.onclick=()=>buka('orang',o.name);return b;}));
   return[d,...(isi.length?isi.map(s=>buku(s,(s.seri?ketBagian(s)+', ':'')+'oleh '+s.a+', '+kinds[s.k][0]+', '+s.w)):[el('p','hint','Belum ada cerita Publik dari penulis yang Anda ikuti.')])];
+}
+/* ---------- Laporan (khusus admin) ---------- */
+const BENDERA=garis('M6 21V4M6 5h12l-2.500 4L18 13H6');
+const aduanBaru=()=>aduan.cerita.filter(x=>x.open_count).length+aduan.komentar.length;
+// Isinya dibaca di sini juga: cerita yang sedang disembunyikan nggak bisa dibuka lewat halaman biasa.
+function laporan(){
+  const kepala=el('h3','','Laporan'),l=lapisan('laporan');
+  if(!aduan||l.gagal)return view('',null,kepala,tungguan(l));
+  const satu=(x,judul,ket,isi,aksi)=>{
+    const k=el('article','adu'),b=el('div','jawab'),buka=el('details');buka.append(el('summary','','Baca isinya'),teks('p','',isi));
+    const awal=()=>b.replaceChildren(...aksi.map(([nama,tanyaan,ya,f,kabar],n)=>{
+      const t=tanda(el('button','link'+(n?'':' bad'),nama),'adu'+n+x.id);
+      const jalan=e=>kerja(e.currentTarget,async()=>{await f();await muatAduan();toast(kabar);if(atas()===l)segar();});
+      t.onclick=tanyaan?()=>{jaga=performance.now()+350;b.replaceChildren(...tanya(tanyaan,ya,jalan,()=>{awal();b.querySelector('button').focus();}));b.querySelector('.link').focus();}:jalan;return t;}));
+    k.append(teks('strong','',judul),el('p','hint',ket+'. '+x.report_count+' laporan: '+x.reasons.map(r=>ALASAN[r]||r).join(', ')+'.'),...(x.notes||[]).map(t=>teks('p','hint','“'+t+'”')),buka,b);awal();return k;};
+  const sembunyi=x=>x.hidden?', sedang disembunyikan':'',act=(x,a)=>()=>panggil('admin_act',{p_id:x.id,p_action:a});
+  const cerita=aduan.cerita.map(x=>satu(x,x.title,'Cerita '+(x.visibility==='anon'?'Anonim':'oleh '+x.pen_name)+sembunyi(x)+(x.author_blocked?', penulis diblokir':''),x.body,[
+    ['Hapus cerita','Cerita ini akan dihapus permanen dari web.','Ya, hapus',async()=>{const s=tahu.get(x.id);await(s&&!s.hilang?drop(s,'admin_delete_story'):panggil('admin_delete_story',{p_id:x.id}));},'Cerita sudah dihapus.'],
+    x.author_blocked?['Buka blokir penulis','','',act(x,'unblock_author'),'Penulis dapat menulis lagi.']:['Blokir penulis','Penulisnya tidak akan dapat menulis cerita atau komentar, dan cerita ini disembunyikan.','Ya, blokir',act(x,'block_author'),'Penulis sudah diblokir.'],
+    ['Abaikan laporan','','',act(x,'dismiss'),'Laporan diabaikan.']]));
+  const komentar=aduan.komentar.map(x=>satu(x,pendek(x.body,80),'Komentar '+(x.pen_name||'Penulis')+' di “'+x.story_title+'”'+sembunyi(x),x.body,[
+    ['Hapus komentar','Komentar ini akan dihapus permanen.','Ya, hapus',()=>panggil('delete_comment',{p_id:x.id}),'Komentar sudah dihapus.'],
+    ['Abaikan laporan','','',()=>panggil('admin_clear_comment',{p_id:x.id}),'Laporan diabaikan.']]));
+  const bagian=(j,r)=>r.length?[el('h4','',j),...r]:[];
+  view('',null,kepala,...(cerita.length+komentar.length?[...bagian('Cerita',cerita),...bagian('Komentar',komentar)]:[el('p','hint','Tidak ada laporan saat ini.')]));
 }
 function pengaturan(){
   const set=el('fieldset');set.append(el('legend','','Tampilan'));
@@ -639,7 +677,7 @@ function meEdit(){
     const bio=o.value.trim(),l=atas();
     kerja(go,async()=>{
       try{await panggil('save_profile',{p_pen_name:v,p_bio:bio,p_avatar:av});}catch(x){err.textContent=pesan(x);return;}
-      const baru=!who;who={...who,name:v,bio,avatar:av};drafProfil=null;if(atas()===l)mundur(1,()=>baru&&toast(berisi(draf)?'Nama pena tersimpan. Pilih Tulis untuk melanjutkan draf.':'Nama pena tersimpan.'));else segar();
+      const baru=!who;who={admin:false,...who,name:v,bio,avatar:av};drafProfil=null;muatLencana().then(segar);if(atas()===l)mundur(1,()=>baru&&toast(berisi(draf)?'Nama pena tersimpan. Pilih Tulis untuk melanjutkan draf.':'Nama pena tersimpan.'));else segar();
     });};
   view('',null,el('h3','',who?'Ubah profil':'Pilih nama pena'),f);
 }
@@ -674,11 +712,11 @@ function meStory(s){
   del.onclick=()=>{ask.replaceChildren(...tanya('Cerita ini akan dihapus permanen, termasuk suka dan komentarnya.','Ya, hapus',e=>kerja(e.currentTarget,()=>drop(s)),()=>{ask.replaceChildren(del);del.focus();}));ask.querySelector('.link').focus();};
   view('',null,teks('h3','',s.t),el('p','hint',(s.seri?ketBagian(s)+', ':'')+kinds[s.k][0]+', '+s.w),...(s.tutup?[el('p','hint tanya','Cerita ini sedang disembunyikan karena dilaporkan. Hanya Anda yang dapat melihatnya.')]:[]),set,yakin,...beda,...(s.ubahan?[el('p','hint tanya','Ada perubahan yang belum disimpan.')]:[]),ed,sb,ask);
 }
-async function drop(s){
-  const l=atas();await panggil('delete_story',{p_id:s.id});
+async function drop(s,cara='delete_story'){
+  const l=atas(),saudara=s.seri?.map(x=>tahu.get(x.id)).filter(x=>x&&x!==s);await panggil(cara,{p_id:s.id});
   const at=stories.indexOf(s);s.hilang=true;tahu.delete(s.id);if(at>=0){stories.splice(at,1);if(at<i)i--;}
   for(let n=past.length;n--;)if(past[n].s===s)past.splice(n,1);
-  drafKomentar.delete(s);if(atas()===l)mundur();else segar();if(s.seri)muatBagian(punyaku()).then(segar);
+  drafKomentar.delete(s);if(atas()===l&&l.data===s)mundur();else segar();if(saudara?.length)muatBagian(saudara).then(segar);
 }
 $('#prof').onclick=()=>siap()&&buka('profil');
 draw();
@@ -689,7 +727,7 @@ async function mulai(){
   if(!sb){sudahMulai=true;umpan.gagal=true;return draw();}
   try{uid=(await sb.auth.getSession()).data.session?.user.id||null;}catch{}
   const akun=uid?muatAkun().catch(()=>{}):null;
-  await Promise.all([muatFeed(),akun]);
+  await Promise.all([muatFeed(),akun,muatLencana()]);
   sudahMulai=true;segar();
   // Ganti akun atau keluar dari tab lain: mulai bersih, jangan sampai data akun lama tertinggal di layar.
   sb.auth.onAuthStateChange((_,x)=>{if(!lagiMasuk&&(x?.user.id||null)!==uid){awet();location.reload();}});

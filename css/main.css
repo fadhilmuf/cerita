@@ -79,7 +79,7 @@ button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulati
 #page .m{margin:0 auto 26px;font:400 15px var(--ui);color:var(--mut)}
 #page p{overflow-wrap:anywhere;white-space:pre-wrap}
 #page mark{background:var(--sel);color:inherit;padding:2px 3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-#page .row{display:flex;gap:6px;border-top:1px solid #8883;margin-top:28px;padding-top:12px;font-family:var(--ui)}
+#page .row{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid #8883;margin-top:28px;padding-top:12px;font-family:var(--ui)}
 
 .shade{position:absolute;inset:0;z-index:4;background:#2b212766}
 .sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;max-height:88%;display:flex;flex-direction:column;background:var(--card);border-radius:22px 22px 0 0;animation:up .36s cubic-bezier(.2,.8,.2,1)}
@@ -141,6 +141,17 @@ fieldset{border:0;margin:16px 0 0;padding:0}legend{font-size:15px;font-weight:60
 .hint a{display:inline-block;padding:4px 0;color:inherit;text-underline-offset:3px}#done .hint{margin:12px 0 0}
 .tunggu{padding:24px 0}.tunggu .pill{margin-top:14px;font-family:var(--ui)}
 .hint{margin:0;color:var(--mut);font-size:15px}
+/* ---------- Centang, nomor anggota, admin ---------- */
+.sah{display:inline-flex;vertical-align:-.13em;margin-left:.3em}.sah svg{width:1em;height:1em;fill:#2f86eb;stroke:none}.sah path+path{fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#page .by+.sah{margin-left:.3em}.nm .sah{margin-left:-5px;font-size:16px}
+.anggota{display:flex;align-items:center;gap:10px;margin:4px 10px 0;font-size:15px;color:var(--mut);font-variant-numeric:tabular-nums}
+.anggota b{padding:2px 11px;border-radius:12px;background:#2f86eb;color:#fff;font-size:13px;font-weight:600}
+.bulat{position:relative}.bulat .jml{position:absolute;top:-4px;right:-4px;min-width:20px;padding:0 5px;border-radius:10px;background:#d0334f;color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center}
+#page .adm{flex:100%;font-family:var(--ui);line-height:1.5}#page .adm .bad{color:inherit;text-decoration:underline;text-underline-offset:4px}
+.adu{padding:16px 18px;margin-top:12px;border-radius:20px;background:var(--kotak)}.adu strong{font:400 18px/1.45 var(--serif);overflow-wrap:anywhere}
+.adu summary{min-height:44px;line-height:44px;font-size:15px;font-weight:600;cursor:pointer}.adu details p{margin:0 0 8px;max-height:46vh;overflow-y:auto;font:400 16px/1.7 var(--serif);white-space:pre-line;overflow-wrap:anywhere}
+.adu .jawab{flex-wrap:wrap;gap:4px 20px;margin-top:0}
+
 /* ---------- Cerita berseri ---------- */
 #page .seri{margin-top:10px;font-family:var(--ui)}
 .seri .pilih{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:44px;padding:0 14px 0 18px;border-radius:22px;border:1px solid #8886;font-size:15px;font-weight:600}
