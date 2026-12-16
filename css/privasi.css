@@ -1,0 +1,13 @@
+:root{--plum:#43363f;--mut:#6f6067;--serif:"Libre Baskerville",Baskerville,Georgia,serif;--ui:Figtree,system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#fffdfb;color:var(--plum);font:400 16px/1.8 var(--serif)}
+main{max-width:656px;margin:0 auto;padding:12px 28px 56px;overflow-wrap:break-word}
+a{color:inherit;text-underline-offset:4px}
+:focus-visible{outline:2px solid #b23a50;outline-offset:2px}
+.balik{display:inline-flex;align-items:center;min-height:44px;font:600 16px var(--ui);text-decoration:none}
+h1{font:400 27px/1.35 var(--serif);margin:14px 0 4px}
+h2{font:600 17px/1.5 var(--ui);margin:32px 0 4px}
+p{margin:0 0 12px}
+ul{margin:0 0 12px;padding-left:20px}
+li{margin-bottom:6px}
+.m{font:400 15px/1.5 var(--ui);color:var(--mut);margin-bottom:24px}
